@@ -1,57 +1,35 @@
-# Roadmap — Loja de Pontos (Discourse) (`discourse-points-segredin`)
+# Roadmap — Loja de Pontos (`discourse-points-segredin`)
 
-## 📊 Painel de Status
-| Indicador | Valor |
-| :--- | :--- |
-| **Estado Atual** | Ativo / Produção (`v0.5.1` documentada; `v0.5.0` registrada em `plugin.rb`) |
-| **Progresso Geral** | 1 de 5 fases concluídas (Fase 0 concluída; Fases 1 a 4 planejadas) |
-| **Foco Imediato** | Automatizar checkout PIX via webhook (PagHiper) e notificações nativas de entrega e expiração |
-| **Última Referência** | v0.5.1 (30/09/2026) — Correção crítica de sequências de check-in e migration `20260930000024` |
+## 1. Status Atual (Baseline pós-auditoria)
+
+- **Versão:** `v0.5.1` documentada (`v0.5.0` no header de `plugin.rb`), em produção no `segredin.com`.
+- **Saúde Técnica:** Auditoria das 30 regras Discourse concluída (`VERIFY_PEER`, `Guardian`, Sidekiq assíncrono, specs RSpec), cache `Rails.cache.fetch` ativo em `public_cosmetics`, `MutationObserver` com `api.cleanupApp` e suporte a `prefers-reduced-motion`.
 
 ---
 
-## 🚦 Progresso por Fase
-| Fase | Objetivo | Status | Progresso |
-| :--- | :--- | :---: | :---: |
-| **Fase 0** | Estabilidade, auditoria Discourse (30 regras) e correções críticas | ✅ Concluída | `7/7 itens` |
-| **Fase 1** | Automação de checkout (PagHiper) e ponte WebMCP | 🎯 Em andamento | `0/2 itens` |
-| **Fase 2** | Notificações nativas de entrega, expiração e sequência em risco | ⏳ Pendente | `0/3 itens` |
-| **Fase 3** | Analytics administrativo, exportação CSV e otimização Sidekiq | ⏳ Pendente | `0/3 itens` |
-| **Fase 4** | Conquistas avançadas (badges) e reposição estendida | ⏳ Pendente | `0/3 itens` |
+## 2. Concluído (Histórico + correções aplicadas)
+
+- **Correções de Performance e Ciclo de Vida (Auditoria Técnica):**
+  - Adicionado `Rails.cache.fetch(..., expires_in: 5.minutes)` em `inventory_controller.rb#public_cosmetics` para eliminar sobrecarga por navegação SPA.
+  - Adicionado teardown via `api.cleanupApp` para o `MutationObserver` em `assets/javascripts/discourse/initializers/points-mall.js`.
+  - Ajustados blocos `@media (prefers-reduced-motion: reduce)` em `assets/stylesheets/common/points-mall.scss`.
+- **`v0.5.1` (30/09/2026) — Sequências de Check-in:** Corrigido Cartão de Reposição (`perform_makeup` + recálculo em cascata via `recalculate_streaks_for_user`), migration `20260930000024` e endpoint admin `/manage/checkins/recalculate`.
+- **`v0.5.0` (22/09/2026) — Auditoria Discourse:** Remoção de bypass SSL (`VERIFY_NONE` → `VERIFY_PEER`), job Sidekiq `PointsMallFulfillExternalOrder` com estorno automático, autorização em `orders#show`, expiração automática de cosméticos (10 min + JIT) e specs RSpec (`orders_controller_spec.rb`, `inventory_controller_spec.rb`).
+- **`v0.3.0–v0.4.33`:** Produtos híbridos (pontos/R$), ranking em 2 camadas, i18n trilingue (`pt_BR`, `en`, `zh_CN`), atalho `/loja` e `addTrackedPostProperties`.
 
 ---
 
-## 🎯 Próximos Passos (Por Prioridade)
+## 3. Em Andamento / Próximo Ciclo
 
-### 🔴 Prioridade Alta
-- [ ] **Integração Pix Automática (PagHiper):** Implementar webhook assíncrono para dar baixa imediata em pedidos da loja e liberar pontos ou o grupo VIP `apoiador` automaticamente.
-- [ ] **WebMCP Bridge / Bot:** Suportar execução de comandos de compras via agentes interativos no fórum.
-
-### 🟡 Prioridade Média
-- [ ] **Notificações nativas no Discourse:** Avisar o usuário quando um pedido for entregue/concluído, 3 dias antes da expiração de cosméticos e às 20h quando a sequência diária estiver em risco.
-- [ ] **Painel financeiro e exportação:** Adicionar gráfico de emissão/resgate de pontos no admin e exportação CSV/Excel do histórico de pedidos.
-- [ ] **Escalabilidade do recálculo:** Migrar `PointsMallCheckin.recalculate_all_streaks!` para job Sidekiq assíncrono caso a base ultrapasse 100.000 usuários ativos.
-
-### 🟢 Prioridade Baixa
-- [ ] **Badges dinâmicas e de sequência:** Conceder conquistas automáticas por metas de resgates na loja e marcos consecutivos de check-in (7, 30, 100 dias).
-- [ ] **Reposição estendida:** Ampliar a janela de reposição para meses anteriores com custo progressivo e suporte a lacunas por manutenção programada.
+- [ ] **Sincronizar versão em `plugin.rb`:** Atualizar `# version: 0.5.0` para `0.5.1` (ou próxima release) mantendo alinhamento com o histórico.
+- [ ] **Integração Pix Automática (PagHiper):** Implementar webhook assíncrono para baixa imediata de pedidos em R$ e liberação automática de pontos ou grupo `apoiador`.
+- [ ] **Notificações nativas no Discourse:** Avisar o membro na entrega de pedidos, 3 dias antes do vencimento de cosméticos e quando a sequência diária estiver em risco.
 
 ---
 
-## ✅ Histórico e Entregas Concluídas
-- **v0.5.1 (30/09/2026) — Correção de Sequências de Check-in:** Corrigidas 4 falhas encadeadas no uso do Cartão de Reposição (`perform_makeup` sem `streak_days: 1` fixo, propagação em cascata via `recalculate_streaks_for_user`, `current_streak` preservado antes do check-in do dia, migration `20260930000024` e endpoint `POST /admin/plugins/discourse-points-mall/manage/checkins/recalculate`).
-- **v0.5.0 (22/09/2026) — Auditoria Discourse (30 Regras):** Remoção de domínios legados (`pan.justnainai.com`, `game.justnainai.com`), remoção de `VERIFY_NONE` para `VERIFY_PEER`, criação do job Sidekiq `PointsMallFulfillExternalOrder` com estorno automático, `orders#show` com `Guardian`, limpeza JIT e job de 10 min para expiração de cosméticos, além de testes RSpec (`orders_controller_spec.rb` e `inventory_controller_spec.rb`).
+## 4. Backlog / Futuro
 
-| Versão | Data | Módulo Afetado | Resumo da Alteração |
-| :--- | :--- | :--- | :--- |
-| **v0.5.1** | 30/09/2026 | Models / Controllers / Migration / Admin GJS | Correção de sequência no Cartão de Reposição, recálculo em cascata e botão admin |
-| **v0.5.0** | 22/09/2026 | Backend / Segurança / Sidekiq / Specs | Auditoria completa (30 regras), remoção de bypass SSL, job assíncrono e expiração de cosméticos |
-| **v0.4.30–0.4.33** | Ago–Set/2026 | Initializers / Routes / Admin | `addTrackedPostProperties` (Discourse v3.5+), isolamento de rotas admin e atalho `/loja` |
-| **v0.4.21–0.4.29** | Ago/2026 | API / GJS / SCSS / i18n | Cosméticos públicos (`/loja/cosmeticos`), automação VIP `apoiador`, i18n trilingue e inventário paginado |
-| **v0.3.0–0.4.2** | Ago/2026 | Backend / GJS / SCSS | Produtos híbridos (pontos ou R$), ranking em 2 camadas, data fixa `DD/MM/YYYY` e paginação de pedidos |
-
----
-
-## 🧠 Decisões Técnicas e Riscos
-- **Decisões:** Ranking em 2 camadas (Gamification + fallback SQL em `PointsMallCheckin`); endpoint público `/loja/cosmeticos` para exibição consistente a visitantes; seletores `jn-user-flair-*` restritos a cor/fonte/sombra para evitar layout shift; entrega externa desacoplada via Sidekiq com chave de idempotência por `order.id`; formatação `DD/MM/YYYY` fixa para histórico transacional.
-- **Riscos / Débitos:** Sincronizar a versão exibida em `plugin.rb` (`0.5.0`) com a `v0.5.1` documentada; evitar edições parciais em `common/points-mall.scss` sem validar previamente com `npx sass` (incidente anterior de `Discourse::ScssError`); manter atenção à precedência visual entre cosméticos da loja e `discourse-vip-nicks`.
+- [ ] **Analytics administrativo e exportação:** Gráficos de emissão/resgate de pontos e exportação CSV de pedidos no painel Admin.
+- [ ] **Job assíncrono para recálculo global:** Migrar `PointsMallCheckin.recalculate_all_streaks!` para Sidekiq caso o volume de usuários cresça significativamente.
+- [ ] **Badges de sequência e metas:** Concessão automática de badges por marcos de check-in (7, 30, 100 dias) e resgates na loja.
+- [ ] **Precedência visual unificada:** Documentar e refinar prioridade entre cosméticos da loja, `discourse-user-styles-segredin` e `discourse-vip-nicks`.

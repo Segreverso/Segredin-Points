@@ -298,13 +298,21 @@ export default apiInitializer("1.8.0", (api) => {
     applyThemeSkin(inventory?.equipped?.theme_skin?.value);
   });
 
+  let lastPublicCosmeticsFetch = Date.now();
   api.onPageChange(() => {
-    window.setTimeout(() => fetchPublicUserCosmetics(api), 100);
+    const now = Date.now();
+    if (now - lastPublicCosmeticsFetch > 60000) {
+      lastPublicCosmeticsFetch = now;
+      window.setTimeout(() => fetchPublicUserCosmetics(api), 100);
+    }
     window.setTimeout(() => applyCosmeticsToDom(api), 400);
   });
 
   // Observe DOM mutations to catch lazily rendered avatars in infinite scroll stream
   let debounceTimer = null;
+  if (window.__pmDomObserver) {
+    window.__pmDomObserver.disconnect();
+  }
   const observer = new MutationObserver(() => {
     if (debounceTimer) {
       clearTimeout(debounceTimer);
@@ -314,5 +322,12 @@ export default apiInitializer("1.8.0", (api) => {
     }, 150);
   });
 
-  observer.observe(document.body, { childList: true, subtree: true });
+  window.__pmDomObserver = observer;
+  observer.observe(document.getElementById("main-outlet") || document.body, { childList: true, subtree: true });
+  if (typeof api.cleanupApp === "function") {
+    api.cleanupApp(() => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      observer.disconnect();
+    });
+  }
 });

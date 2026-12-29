@@ -5348,6 +5348,13 @@ html.jn-theme-skin-starrail-neon .inventory-card.equipped {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  [class*="avatar-frame-"]::before,
+  [class*="avatar-frame-"]::after {
+    animation: none !important;
+  }
+}
+
 .avatar-frame-gold-vip,
 .avatar-frame-neon-pink,
 .avatar-frame-cyan-electric,

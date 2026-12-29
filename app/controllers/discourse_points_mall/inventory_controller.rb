@@ -8,8 +8,6 @@ module DiscoursePointsMall
 
     before_action :ensure_logged_in, except: [:public_cosmetics]
 
-    skip_before_action :ensure_logged_in, only: [:public_cosmetics]
-
     rescue_from StandardError do |error|
       Rails.logger.error("[points-mall] InventoryController error: #{error.full_message}")
       render json: {
@@ -18,51 +16,56 @@ module DiscoursePointsMall
           equipped: {},
           theme_skin_ticket_count: 0,
         },
-        error: error.message,
-      }, status: 200
+        error: "Erro interno ao processar inventário.",
+      }, status: 500
     end
 
     def public_cosmetics
-      now_iso = Time.zone.now.iso8601
+      payload = Rails.cache.fetch("discourse_points_mall/public_cosmetics/v1", expires_in: 5.minutes) do
+        now_iso = Time.zone.now.iso8601
 
-      # Desconsidera avatar frames cuja data de expiração já foi atingida
-      expired_frame_user_ids = UserCustomField
-        .where(name: "jn_cosmetic_avatar_frame_expires_at")
-        .where("value IS NOT NULL AND value != '' AND value <= ?", now_iso)
-        .pluck(:user_id)
+        # Desconsidera avatar frames cuja data de expiração já foi atingida
+        expired_frame_user_ids = UserCustomField
+          .where(name: "jn_cosmetic_avatar_frame_expires_at")
+          .where("value IS NOT NULL AND value != '' AND value <= ?", now_iso)
+          .pluck(:user_id)
 
-      frames = UserCustomField
-        .where(name: "jn_cosmetic_avatar_frame")
-        .where.not(value: [nil, ""])
-        .where.not(user_id: expired_frame_user_ids)
-        .joins(:user)
-        .pluck("users.username_lower", "user_custom_fields.value")
-        .to_h
+        frames = UserCustomField
+          .where(name: "jn_cosmetic_avatar_frame")
+          .where.not(value: [nil, ""])
+          .where.not(user_id: expired_frame_user_ids)
+          .joins(:user)
+          .pluck("users.username_lower", "user_custom_fields.value")
+          .to_h
 
-      # Desconsidera flairs de perfil expirados
-      expired_flair_user_ids = UserCustomField
-        .where(name: ["jn_cosmetic_svip_glow_expires_at", "jn_cosmetic_card_border_expires_at"])
-        .where("value IS NOT NULL AND value != '' AND value <= ?", now_iso)
-        .pluck(:user_id)
+        # Desconsidera flairs de perfil expirados
+        expired_flair_user_ids = UserCustomField
+          .where(name: ["jn_cosmetic_svip_glow_expires_at", "jn_cosmetic_card_border_expires_at"])
+          .where("value IS NOT NULL AND value != '' AND value <= ?", now_iso)
+          .pluck(:user_id)
 
-      flairs = UserCustomField
-        .where(name: ["jn_cosmetic_svip_glow", "jn_cosmetic_card_border"])
-        .where.not(value: [nil, ""])
-        .where.not(user_id: expired_flair_user_ids)
-        .joins(:user)
-        .pluck("users.username_lower", "user_custom_fields.value")
-        .to_h
+        flairs = UserCustomField
+          .where(name: ["jn_cosmetic_svip_glow", "jn_cosmetic_card_border"])
+          .where.not(value: [nil, ""])
+          .where.not(user_id: expired_flair_user_ids)
+          .joins(:user)
+          .pluck("users.username_lower", "user_custom_fields.value")
+          .to_h
 
-      # Membros do grupo 'apoiador' (VIP) ganham a moldura de avatar e o brilho de nickname em Vermelho Ruby automaticamente
-      vip_group = Group.find_by("LOWER(name) = ?", "apoiador")
-      if vip_group
-        GroupUser.where(group_id: vip_group.id).joins(:user).pluck("users.username_lower").each do |uname|
-          flairs[uname] ||= "ruby_red"
-          frames[uname] ||= "ruby_red"
+        # Membros do grupo 'apoiador' (VIP) ganham a moldura de avatar e o brilho de nickname em Vermelho Ruby automaticamente
+        vip_group = Group.find_by("LOWER(name) = ?", "apoiador")
+        if vip_group
+          GroupUser.where(group_id: vip_group.id).joins(:user).pluck("users.username_lower").each do |uname|
+            flairs[uname] ||= "ruby_red"
+            frames[uname] ||= "ruby_red"
+          end
         end
+
+        { frames: frames, flairs: flairs }
       end
 
-      render json: { frames: frames, flairs: flairs }
+      expires_in 2.minutes, public: true
+      render json: payload
     end
 
     KIND_FIELDS = {
